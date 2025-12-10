@@ -8,18 +8,21 @@ documentation = "https://docs.rs/javac"
 readme = "README.md"
 keywords = ["build-dependencies", "java"]
 categories = ["development-tools::build-utils"]
-license = "MIT OR Apache-2.0"
 repository = "https://github.com/jni-rs/jni-rs"
 version = "0.1.0"
-edition = "2024"
-include = ["../LICENSE-APACHE", "../LICENSE-MIT", "src/**/*.rs"]
+include = ["src/**/*.rs"]
+
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
 
 [dependencies]
+thiserror.workspace = true
 which = "8"
-thiserror = "2"
 
 [dev-dependencies]
-jni = { path = "../", version = "0.21.0", features = ["invocation"] }
-rusty-fork = "0.3.0"
-cafebabe = "0.9"
+jni = { workspace = true, features = ["invocation"] }
+rusty-fork.workspace = true
+cafebabe.workspace = true
 encoding_rs = "0.8.35"
