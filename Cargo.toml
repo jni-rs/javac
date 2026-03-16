@@ -8,7 +8,7 @@ documentation = "https://docs.rs/javac"
 readme = "README.md"
 keywords = ["build-dependencies", "java"]
 categories = ["development-tools::build-utils"]
-repository = "https://github.com/jni-rs/jni-rs"
+repository = "https://github.com/jni-rs/javac"
 version = "0.1.1"
 include = ["src/**/*.rs"]
 
