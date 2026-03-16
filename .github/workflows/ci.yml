@@ -1,0 +1,124 @@
+name: CI
+
+on: [pull_request, push]
+
+env:
+  CARGO_INCREMENTAL: 0
+  RUSTFLAGS: "-C debuginfo=0 --deny warnings"
+  RUSTDOCFLAGS: -Dwarnings
+
+jobs:
+  # Check code formatting.
+  fmt:
+    name: Rustfmt
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+      - name: Toolchain Info
+        run: rustup show active-toolchain
+      - name: Run rustfmt
+        run: cargo fmt --all -- --check
+
+  # Static analyzer.
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+      - name: Toolchain Info
+        run: rustup show active-toolchain
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+  # Security audit.
+  audit:
+    name: Security audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: rustsec/audit-check@v1.4.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  # Tests.
+  test:
+    name: ${{ matrix.build }}
+    runs-on: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        build: ["Linux MSRV", "Linux", "macOS", "Windows"]
+        java: [8, 11, 17, 21, 25]
+        include:
+          - build: Linux MSRV
+            # Keep in sync with Cargo.toml
+            rust-version: 1.85.0
+            image: ubuntu-latest
+            target_os: linux
+            # Avoid --all-targets for MSRV build since we don't want to
+            # build dev-dependencies for tests
+            build_args: --package javac --all-features
+          - build: Linux
+            rust-version: stable
+            image: ubuntu-latest
+            target_os: linux
+            build_args: --workspace --all-targets --all-features
+          - build: macOS
+            rust-version: stable
+            image: macOS-latest
+            target_os: macOS
+            build_args: --workspace --all-targets --all-features
+          - build: Windows
+            rust-version: stable
+            image: windows-latest
+            target_os: windows
+            build_args: --workspace --all-targets --all-features
+          - java: 17
+            full_build: true
+        exclude:
+          - build: macOS
+            java: 8 # Java 8 not available on macOS runners
+
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+
+      - name: Set up Java ${{ matrix.java }}
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Show java version
+        run: java -version
+      - name: Setup nightly toolchain
+        uses: hecrj/setup-rust-action@v2
+        with:
+          rust-version: nightly
+        if: ${{ matrix.rust-version != 'stable' }}
+      - name: Downgrade dependencies
+        if: ${{ matrix.rust-version != 'stable' }}
+        run: cargo +nightly generate-lockfile -Zminimal-versions
+      - name: Setup rust toolchain
+        uses: hecrj/setup-rust-action@v2
+        with:
+          rust-version: ${{ matrix.rust-version }}
+      - name: Toolchain Info
+        run: rustup show active-toolchain
+      - name: Build
+        if: ${{ matrix.full_build && !cancelled() }}
+        run: cargo build ${{ matrix.build_args }}
+      - name: Test
+        if: ${{ matrix.rust-version == 'stable' && !cancelled() }}
+        run: cargo test --workspace --all-targets --all-features
+      - name: Test Docs
+        if: ${{ matrix.rust-version == 'stable' && matrix.full_build && !cancelled() }}
+        run: cargo test --workspace --doc --all-features
+      - name: Documentation
+        if: ${{ matrix.rust-version == 'stable' && matrix.full_build && !cancelled() }}
+        run: cargo doc --workspace --all-features --no-deps
+      - name: Abort on error
+        if: ${{ failure() }}
+        run: echo "test failed" && false
