@@ -44,7 +44,7 @@ jobs:
 
   # Tests.
   test:
-    name: ${{ matrix.build }}
+    name: ${{ matrix.build }} ${{ matrix.java }}
     runs-on: ${{ matrix.image }}
     strategy:
       fail-fast: false
